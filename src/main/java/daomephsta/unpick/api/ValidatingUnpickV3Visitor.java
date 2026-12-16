@@ -152,6 +152,7 @@ public abstract class ValidatingUnpickV3Visitor extends ForwardingUnpickV3Visito
 				throw new UnpickSyntaxException("Not an annotation: " + targetAnnotation.annotationName());
 			}
 
+			validateGroupReference(targetAnnotation.groupName());
 			data.visitTargetAnnotation(targetAnnotation);
 		} catch (UnpickSyntaxException e) {
 			errors.add(e);
@@ -197,6 +198,15 @@ public abstract class ValidatingUnpickV3Visitor extends ForwardingUnpickV3Visito
 	}
 
 	private void validateGroupType(String groupName, DataType expectedType) {
-		expectedGroupTypes.computeIfAbsent(groupName, k -> EnumSet.noneOf(DataType.class)).add(expectedType);
+		getExpectedGroupTypes(groupName).add(expectedType);
+	}
+
+	private void validateGroupReference(String groupName) {
+		// A target annotation does not imply a data type for the group, but the group still has to be declared.
+		getExpectedGroupTypes(groupName);
+	}
+
+	private Set<DataType> getExpectedGroupTypes(String groupName) {
+		return expectedGroupTypes.computeIfAbsent(groupName, k -> EnumSet.noneOf(DataType.class));
 	}
 }

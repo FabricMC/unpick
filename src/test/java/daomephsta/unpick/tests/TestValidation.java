@@ -131,6 +131,66 @@ public class TestValidation {
 	}
 
 	@Test
+	public void testNonExistentTargetAnnotationGroup() throws IOException {
+		testValidation(4, """
+				target_annotation java.lang.Deprecated not_a_valid_group
+				""",
+				"Reference to undeclared group: not_a_valid_group");
+	}
+
+	@Test
+	public void testTargetAnnotationDeclaredGroup() throws IOException {
+		testValidation(4, """
+				group int access_flags
+					org.objectweb.asm.Opcodes.ACC_PUBLIC
+					org.objectweb.asm.Opcodes.ACC_ABSTRACT
+				target_annotation java.lang.Deprecated access_flags
+				""",
+				null);
+	}
+
+	@Test
+	public void testTargetAnnotationGroupDeclaredAfterTargets() throws IOException {
+		testValidation(4, """
+				target_annotation java.lang.Deprecated access_flags
+				target_field org.objectweb.asm.tree.ClassNode access I access_flags
+				target_method java.util.Spliterator characteristics ()I
+					return access_flags
+				group int access_flags
+					org.objectweb.asm.Opcodes.ACC_PUBLIC
+					org.objectweb.asm.Opcodes.ACC_ABSTRACT
+				""",
+				null);
+	}
+
+	@Test
+	public void testUndeclaredGroupReferencedByMultipleTargets() throws IOException {
+		assertEquals(
+				List.of("Reference to undeclared group: not_a_valid_group"),
+				validate(4, """
+						target_annotation java.lang.Deprecated not_a_valid_group
+						target_field org.objectweb.asm.tree.ClassNode access I not_a_valid_group
+						target_method java.util.Spliterator characteristics ()I
+							return not_a_valid_group
+						"""));
+	}
+
+	@Test
+	public void testUndeclaredTargetAnnotationGroupWithDeclaredTargets() throws IOException {
+		assertEquals(
+				List.of("Reference to undeclared group: not_a_valid_group"),
+				validate(4, """
+						group int access_flags
+							org.objectweb.asm.Opcodes.ACC_PUBLIC
+							org.objectweb.asm.Opcodes.ACC_ABSTRACT
+						target_field org.objectweb.asm.tree.ClassNode access I access_flags
+						target_method java.util.Spliterator characteristics ()I
+							return access_flags
+						target_annotation java.lang.Deprecated not_a_valid_group
+						"""));
+	}
+
+	@Test
 	public void testNonExistentPackageScope() throws IOException {
 		testValidation("""
 				group int access_flags
@@ -210,7 +270,16 @@ public class TestValidation {
 	}
 
 	private static void testValidation(String fileText, @Nullable String expectedError) throws IOException {
-		UnpickV3Reader reader = new UnpickV3Reader(new StringReader("unpick v3\n" + fileText));
+		testValidation(3, fileText, expectedError);
+	}
+
+	private static void testValidation(int version, String fileText, @Nullable String expectedError) throws IOException {
+		List<String> errors = validate(version, fileText);
+		assertEquals(expectedError, errors.isEmpty() ? null : errors.getFirst());
+	}
+
+	private static List<String> validate(int version, String fileText) throws IOException {
+		UnpickV3Reader reader = new UnpickV3Reader(new StringReader("unpick v" + version + "\n" + fileText));
 		ValidatingUnpickV3Visitor validator = new ValidatingUnpickV3Visitor(ClassResolvers.classpath()) {
 			@Override
 			public boolean packageExists(String packageName) {
@@ -219,8 +288,6 @@ public class TestValidation {
 		};
 		reader.accept(validator);
 
-		List<UnpickSyntaxException> errors = validator.finishValidation();
-		String errorMessage = errors.isEmpty() ? null : errors.getFirst().getMessage();
-		assertEquals(expectedError, errorMessage);
+		return validator.finishValidation().stream().map(UnpickSyntaxException::getMessage).toList();
 	}
 }
