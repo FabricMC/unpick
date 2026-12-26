@@ -267,13 +267,16 @@ public final class ExpressionGenerator {
 			public void visitUnaryExpression(UnaryExpression unaryExpression) {
 				if (unaryExpression.operator == UnaryExpression.Operator.NEGATE && unaryExpression.operand instanceof LiteralExpression literalExpr) {
 					Literal literal = literalExpr.literal;
-					switch (literal) {
-						case Literal.Integer(int value, int ignored) -> replacementInsns.add(InstructionFactory.pushInt(-value));
-						case Literal.Long(long value, int ignored) -> replacementInsns.add(InstructionFactory.pushLong(-value));
-						case Literal.Float(float value) -> replacementInsns.add(InstructionFactory.pushFloat(-value));
-						case Literal.Double(double value) -> replacementInsns.add(InstructionFactory.pushDouble(-value));
-						default -> {
-						}
+					AbstractInsnNode negatedLiteral = switch (literal) {
+						case Literal.Integer(int value, int ignored) -> InstructionFactory.pushInt(-value);
+						case Literal.Long(long value, int ignored) -> InstructionFactory.pushLong(-value);
+						case Literal.Float(float value) -> InstructionFactory.pushFloat(-value);
+						case Literal.Double(double value) -> InstructionFactory.pushDouble(-value);
+						default -> null;
+					};
+					if (negatedLiteral != null) {
+						replacementInsns.add(negatedLiteral);
+						return;
 					}
 				}
 
